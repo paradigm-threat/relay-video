@@ -1,0 +1,13 @@
+[package]
+name = "relay-video-playback"
+description = "Virtual FanEdit playback engine — source spans, patch switch, seek index"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+
+[dependencies]
+relay-video-core = { path = "../relay-video-core" }
+thiserror = { workspace = true }
+tracing = { workspace = true }
+# Phase 1: enable format + codec features when implementing open()
+# ffmpeg-next = { workspace = true, features = ["codec", "format"] }

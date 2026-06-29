@@ -1,0 +1,68 @@
+# relay-video
+
+Standalone **Rust** video player and FanEdit editor — virtual timeline playback over source rips + pre-rendered transition patches. No Relay framework dependency.
+
+**GitLab:** `git@gitlab.com:clevertree/relay-video.git`  
+**Status:** Phase 0 — native `relay-video-playback` (ffmpeg Rust bindings), standalone desktop app.
+
+## What this is
+
+| In scope (v1) | Out of scope (v1) |
+|---------------|-------------------|
+| Standalone desktop app (Linux → Windows → macOS) | Relay / CleverScript integration |
+| Play source + `.fanedit` virtual timeline | Multi-track timelines |
+| Cut / reorder / set join transitions | Full NLE |
+| Patch-only render queue (ffmpeg libs via Rust) | Subprocess `ffmpeg` CLI in hot path |
+| Source-canonical subtitle remap | Runtime multi-stream audio mixing |
+
+## Related projects (optional integration later)
+
+| Project | Relationship |
+|---------|----------------|
+| [FanEdits](https://gitlab.com/clevertree/fan-edits) | `.fanedit` format, `playlist2`, Python compile scripts |
+| [FanEdit virtual playback spec](https://gitlab.com/clevertree/fan-edits/-/blob/main/docs/FANEDIT-VIRTUAL-PLAYBACK-PLAN.md) | Package format authority |
+| Relay clients (separate checkouts) | May depend on **released** `relay-video` crates later — not vice versa |
+
+## Docs
+
+| Document | Contents |
+|----------|----------|
+| [docs/PLAN.md](docs/PLAN.md) | Roadmap and milestones |
+| [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md) | Native driver, decode stack |
+| [docs/DECODE.md](docs/DECODE.md) | **ffmpeg-next**, hwaccel, format matrix |
+| [docs/DESKTOP_PROTOTYPE.md](docs/DESKTOP_PROTOTYPE.md) | Ubuntu-first standalone app |
+| [docs/FANEDIT_PLUGIN.md](docs/FANEDIT_PLUGIN.md) | Edit model and transitions |
+| [docs/FORMATS.md](docs/FORMATS.md) | Containers and codecs |
+| [docs/CONSUMERS.md](docs/CONSUMERS.md) | How other repos integrate (one-way) |
+
+## Build
+
+**System libraries (Ubuntu):**
+
+```bash
+sudo apt install clang pkg-config libavcodec-dev libavformat-dev libavutil-dev \
+  libswscale-dev libswresample-dev vainfo
+```
+
+```bash
+git clone git@gitlab.com:clevertree/relay-video.git
+cd relay-video
+cargo build --release
+cargo test
+# relay-video-desktop binary — Phase 1
+```
+
+## Crate layout
+
+```
+crates/
+  relay-video-core/       # timeline, manifest, subs remap, probe types
+  relay-video-playback/   # VirtualDemuxEngine (ffmpeg-next demux/decode)
+  relay-video-render/     # patch recipes + encode (planned)
+  relay-video-desktop/    # standalone egui/winit app (planned)
+  relay-video-ffi/        # Android cdylib (planned)
+```
+
+## License
+
+MIT OR Apache-2.0
