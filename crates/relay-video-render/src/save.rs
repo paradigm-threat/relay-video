@@ -6,6 +6,7 @@ use relay_video_core::project::Project;
 use relay_video_core::stamps::{PatchStamp, RenderStamps};
 use relay_video_core::PatchRecipe;
 use std::path::Path;
+use std::time::Instant;
 use thiserror::Error;
 
 #[derive(Debug, Clone)]
@@ -51,12 +52,29 @@ pub struct SaveTransaction<'a> {
 
 impl<'a> SaveTransaction<'a> {
     pub fn execute(self) -> Result<SaveReport, SaveError> {
+        let t0 = Instant::now();
+        tracing::info!(
+            project_dir = %self.project_dir.display(),
+            edit_generation = self.edit_generation,
+            stale_check = true,
+            "save transaction begin"
+        );
+
         std::fs::create_dir_all(self.project_dir.join("patches"))?;
         std::fs::create_dir_all(self.project_dir.join("stamps"))?;
 
+        let compile_t0 = Instant::now();
         let compiled = compile_project(self.project);
-        let timeline_path = self.project_dir.join("timeline.json");
-        write_timeline(&timeline_path, &compiled.timeline)?;
+        write_timeline(
+            &self.project_dir.join("timeline.json"),
+            &compiled.timeline,
+        )?;
+        tracing::debug!(
+            recipes = compiled.recipes.len(),
+            output_duration_sec = compiled.timeline.output_duration_sec(),
+            compile_ms = compile_t0.elapsed().as_millis(),
+            "compiled project"
+        );
 
         let stamps_path = self.project_dir.join("stamps/render.lock");
         let mut stamps = RenderStamps::load(&stamps_path).unwrap_or_else(|_| RenderStamps {
@@ -80,16 +98,46 @@ impl<'a> SaveTransaction<'a> {
             })
             .collect();
 
+        tracing::info!(
+            stale_patches = stale.len(),
+            total_recipes = compiled.recipes.len(),
+            "patch render queue"
+        );
+
         let mut rendered = 0usize;
         for recipe in stale {
             if (self.should_abort)() {
+                tracing::warn!(
+                    rendered_so_far = rendered,
+                    cancelled_at = %recipe.join_id,
+                    "save transaction cancelled"
+                );
                 return Err(SaveError::Cancelled);
             }
             let out = self.project_dir.join(&recipe.relative_path);
-            bake_patch(self.project, recipe, &out).map_err(|e| SaveError::RenderFailed {
-                join_id: recipe.join_id.clone(),
-                message: e.to_string(),
+            let patch_t0 = Instant::now();
+            bake_patch(self.project, recipe, &out).map_err(|e| {
+                tracing::error!(
+                    join_id = %recipe.join_id,
+                    kind = ?recipe.kind,
+                    out = %out.display(),
+                    elapsed_ms = patch_t0.elapsed().as_millis(),
+                    error = %e,
+                    "patch bake failed"
+                );
+                SaveError::RenderFailed {
+                    join_id: recipe.join_id.clone(),
+                    message: e.to_string(),
+                }
             })?;
+            tracing::info!(
+                join_id = %recipe.join_id,
+                kind = ?recipe.kind,
+                out = %out.display(),
+                recipe_hash = %recipe.recipe_hash,
+                elapsed_ms = patch_t0.elapsed().as_millis(),
+                "patch baked"
+            );
             stamps.patches.insert(
                 recipe.join_id.clone(),
                 PatchStamp {
@@ -119,6 +167,12 @@ impl<'a> SaveTransaction<'a> {
 
         let project_path = self.project_dir.join("project.json");
         std::fs::write(project_path, self.project.to_json_pretty()?)?;
+
+        tracing::info!(
+            patches_rendered = rendered,
+            total_ms = t0.elapsed().as_millis(),
+            "save transaction complete"
+        );
 
         Ok(SaveReport {
             patches_rendered: rendered,

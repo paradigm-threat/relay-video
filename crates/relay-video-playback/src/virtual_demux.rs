@@ -37,6 +37,14 @@ impl VirtualDemuxEngine {
         self.duration_sec = compiled.timeline.output_duration_sec();
         self.position_sec = 0.0;
         self.gate = PlaybackGate::evaluate(project, &project_dir.join("stamps/render.lock"));
+        tracing::info!(
+            project_dir = %project_dir.display(),
+            source = %project.source.path,
+            spans = project.spans.len(),
+            output_duration_sec = self.duration_sec,
+            gate = ?self.gate,
+            "virtual demux loaded project"
+        );
         Ok(())
     }
 
@@ -78,6 +86,13 @@ impl PlaybackEngine for VirtualDemuxEngine {
     fn play(&mut self) {
         if PlaybackGate::can_play_full_timeline(&self.gate) {
             self.playing = true;
+            tracing::debug!(
+                position_sec = self.position_sec,
+                duration_sec = self.duration_sec,
+                "engine play"
+            );
+        } else {
+            tracing::warn!(gate = ?self.gate, "play blocked by stale gate");
         }
     }
 
@@ -87,9 +102,11 @@ impl PlaybackEngine for VirtualDemuxEngine {
 
     fn seek_output(&mut self, t_sec: f64) -> Result<(), PlaybackError> {
         if !PlaybackGate::can_play_full_timeline(&self.gate) {
+            tracing::warn!(position_sec = t_sec, "seek blocked by stale gate");
             return Err(PlaybackError::StalePatches);
         }
         self.position_sec = t_sec.clamp(0.0, self.duration_sec);
+        tracing::trace!(position_sec = self.position_sec, "engine seek");
         Ok(())
     }
 

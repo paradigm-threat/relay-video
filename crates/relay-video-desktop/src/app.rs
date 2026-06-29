@@ -6,6 +6,7 @@ use relay_video_playback::{PlaybackEngine, VirtualDemuxEngine};
 use relay_video_render::save::{SaveError, SaveOptions, SaveTransaction};
 use relay_video_render::RenderQueue;
 use std::path::PathBuf;
+use std::time::Instant;
 
 pub struct RelayVideoApp {
     project: Option<Project>,
@@ -43,14 +44,23 @@ impl RelayVideoApp {
     fn mark_dirty(&mut self) {
         self.dirty = true;
         self.edit_generation = self.queue.bump_edit();
+        tracing::debug!(edit_generation = self.edit_generation, "project marked dirty");
         self.refresh_gate();
     }
 
     fn refresh_gate(&mut self) {
         if let (Some(p), Some(dir)) = (&self.project, &self.project_dir) {
             let gate = PlaybackGate::evaluate(p, &dir.join("stamps/render.lock"));
-            let _ = self.engine.load_project(p, dir);
+            if let Err(e) = self.engine.load_project(p, dir) {
+                tracing::warn!(error = %e, "engine load_project failed during gate refresh");
+            }
             self.engine.pause();
+            tracing::debug!(
+                project_dir = %dir.display(),
+                spans = p.spans.len(),
+                gate = ?gate,
+                "playback gate refreshed"
+            );
             self.status = match &gate {
                 PlaybackGateState::Ready => "Ready — all transitions rendered.".into(),
                 PlaybackGateState::ReadyHardCutsOnly => "Ready — hard cuts only.".into(),
@@ -81,6 +91,13 @@ impl RelayVideoApp {
         };
         self.saving = true;
         let gen = self.edit_generation;
+        tracing::info!(
+            project_dir = %dir.display(),
+            edit_generation = gen,
+            title = %project.title,
+            "save and render started"
+        );
+        let t0 = Instant::now();
         let opts = SaveOptions {
             export_kdenlive: project.export.kdenlive,
             export_melt: project.export.melt,
@@ -98,17 +115,34 @@ impl RelayVideoApp {
         };
         match tx.execute() {
             Ok(report) => {
+                let elapsed_ms = t0.elapsed().as_millis();
                 self.dirty = false;
                 self.status = format!(
                     "Saved. {} patch(es) rendered.",
                     report.patches_rendered
                 );
+                tracing::info!(
+                    patches_rendered = report.patches_rendered,
+                    kdenlive = report.kdenlive_written,
+                    elapsed_ms,
+                    "save and render completed"
+                );
                 self.refresh_gate();
             }
             Err(SaveError::Cancelled) => {
+                tracing::warn!(
+                    elapsed_ms = t0.elapsed().as_millis(),
+                    edit_generation = gen,
+                    "save cancelled"
+                );
                 self.status = "Save cancelled.".into();
             }
             Err(e) => {
+                tracing::error!(
+                    elapsed_ms = t0.elapsed().as_millis(),
+                    error = %e,
+                    "save failed"
+                );
                 self.status = format!("Save failed: {e}");
             }
         }
@@ -162,12 +196,39 @@ impl eframe::App for RelayVideoApp {
                         .add_filter("project", &["json"])
                         .pick_file()
                     {
-                        if let Ok(s) = std::fs::read_to_string(&f) {
-                            if let Ok(p) = Project::from_json(&s) {
-                                self.project_dir = f.parent().map(PathBuf::from);
-                                self.project = Some(p);
-                                self.refresh_gate();
-                                self.dirty = false;
+                        match std::fs::read_to_string(&f) {
+                            Ok(s) => match Project::from_json(&s) {
+                                Ok(p) => {
+                                    let dir = f.parent().map(PathBuf::from);
+                                    tracing::info!(
+                                        project_file = %f.display(),
+                                        project_dir = ?dir.as_ref().map(|d| d.display().to_string()),
+                                        title = %p.title,
+                                        spans = p.spans.len(),
+                                        source = %p.source.path,
+                                        "opened project"
+                                    );
+                                    self.project_dir = dir;
+                                    self.project = Some(p);
+                                    self.refresh_gate();
+                                    self.dirty = false;
+                                }
+                                Err(e) => {
+                                    tracing::error!(
+                                        project_file = %f.display(),
+                                        error = %e,
+                                        "invalid project.json"
+                                    );
+                                    self.status = format!("Invalid project: {e}");
+                                }
+                            },
+                            Err(e) => {
+                                tracing::error!(
+                                    project_file = %f.display(),
+                                    error = %e,
+                                    "failed to read project file"
+                                );
+                                self.status = format!("Read failed: {e}");
                             }
                         }
                     }
@@ -179,9 +240,35 @@ impl eframe::App for RelayVideoApp {
                             .pick_file()
                         {
                             let mut p = Project::new("Untitled", src.display().to_string());
-                            if let Ok(pr) = relay_video_playback::probe::probe_media(&src) {
-                                p.spans[0].source_out = pr.duration_sec;
+                            let probe_t0 = Instant::now();
+                            match relay_video_playback::probe::probe_media(&src) {
+                                Ok(pr) => {
+                                    p.spans[0].source_out = pr.duration_sec;
+                                    tracing::info!(
+                                        source = %src.display(),
+                                        duration_sec = pr.duration_sec,
+                                        width = pr.width,
+                                        height = pr.height,
+                                        video_codec = %pr.video_codec,
+                                        audio_codec = ?pr.audio_codec,
+                                        probe_ms = probe_t0.elapsed().as_millis(),
+                                        "probed source for new project"
+                                    );
+                                }
+                                Err(e) => {
+                                    tracing::warn!(
+                                        source = %src.display(),
+                                        error = %e,
+                                        probe_ms = probe_t0.elapsed().as_millis(),
+                                        "source probe failed; span end left at 0"
+                                    );
+                                }
                             }
+                            tracing::info!(
+                                project_dir = %dir.display(),
+                                source = %src.display(),
+                                "created new project"
+                            );
                             self.project = Some(p);
                             self.project_dir = Some(dir);
                             self.mark_dirty();
@@ -310,6 +397,12 @@ impl RelayVideoApp {
             if kind.needs_patch() {
                 join.fade_sec = Some(fade);
             }
+            tracing::info!(
+                span_index = idx,
+                transition = ?kind,
+                fade_sec = ?join.fade_sec,
+                "join transition changed"
+            );
             self.mark_dirty();
         }
 
@@ -322,10 +415,16 @@ impl RelayVideoApp {
         ui.horizontal(|ui| {
             let can_play = self.can_play() && !self.saving;
             if ui.add_enabled(can_play, egui::Button::new("▶ Play")).clicked() {
-                let _ = self.engine.play();
+                self.engine.play();
+                tracing::info!(
+                    position_sec = self.engine.output_position(),
+                    duration_sec = self.engine.output_duration(),
+                    "playback started"
+                );
             }
             if ui.button("⏸ Pause").clicked() {
                 self.engine.pause();
+                tracing::debug!(position_sec = self.engine.output_position(), "playback paused");
             }
             if !can_play {
                 ui.label(RichText::new("Render transitions to preview").color(egui::Color32::YELLOW));
@@ -337,7 +436,11 @@ impl RelayVideoApp {
             .add_enabled(self.can_play(), egui::Slider::new(&mut pos, 0.0..=dur))
             .changed()
         {
-            let _ = self.engine.seek_output(pos);
+            if let Err(e) = self.engine.seek_output(pos) {
+                tracing::warn!(position_sec = pos, error = %e, "seek failed");
+            } else {
+                tracing::debug!(position_sec = pos, "seek");
+            }
         }
     }
 }

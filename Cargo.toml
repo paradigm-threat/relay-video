@@ -7,11 +7,6 @@ members = [
     "crates/relay-video-desktop",
 ]
 
-[workspace.package]
-edition = "2021"
-license = "MIT OR Apache-2.0"
-version = "0.1.0"
-
 [workspace.dependencies]
 serde = { version = "1", features = ["derive"] }
 serde_json = "1"
@@ -20,6 +15,26 @@ tracing = "0.1"
 sha2 = "0.10"
 hex = "0.4"
 ffmpeg-next = { version = "8", default-features = false }
+tempfile = "3"
 
-[workspace.metadata.relay-video]
-# Enable after: sudo apt install libavcodec-dev libavformat-dev libavutil-dev libswscale-dev libswresample-dev
+[workspace.package]
+edition = "2021"
+license = "MIT OR Apache-2.0"
+version = "0.1.0"
+
+[package]
+name = "relay-video-integration-tests"
+version = "0.0.0"
+edition = "2021"
+publish = false
+
+[dev-dependencies]
+relay-video-core = { path = "crates/relay-video-core" }
+relay-video-playback = { path = "crates/relay-video-playback" }
+relay-video-render = { path = "crates/relay-video-render" }
+tempfile = { workspace = true }
+serde_json = { workspace = true }
+
+[[test]]
+name = "integration"
+path = "tests/integration.rs"

@@ -3,7 +3,7 @@
 Standalone **Rust** video player and FanEdit editor — virtual timeline playback over source rips + pre-rendered transition patches. No Relay framework dependency.
 
 **GitLab:** `git@gitlab.com:clevertree/relay-video.git`  
-**Status:** MVP — `relay-video-desktop` app, save transaction, stale gate, patch stubs (`--features libav` for real encode).
+**Status:** MVP — `relay-video-desktop` app, save transaction, stale gate, patch bake via **ffmpeg CLI** (`--features libav` for in-process encode when dev libs installed).
 
 ## Run
 
@@ -11,6 +11,40 @@ Standalone **Rust** video player and FanEdit editor — virtual timeline playbac
 cargo build -p relay-video-desktop --release
 ./target/release/relay-video-desktop
 ```
+
+## Tests
+
+Full workspace (unit + integration e2e with lavfi noise source):
+
+```bash
+./scripts/run-tests.sh
+# or
+cargo test --workspace
+```
+
+Hardware readiness (prints JSON report when run with `--nocapture`):
+
+```bash
+cargo test -p relay-video-integration-tests hardware_readiness_report -- --nocapture
+```
+
+Verify a saved project directory (patches match `stamps/render.lock`):
+
+```bash
+./scripts/verify-project.sh /path/to/project
+```
+
+Integration tests require `ffmpeg` and `ffprobe` on `PATH`. They skip gracefully if missing. Patch rendering uses subprocess ffmpeg — **no** `libavcodec-dev` required for tests.
+
+## Logging
+
+Desktop app logs to **stderr** and a log file:
+
+- Default file: `~/.cache/relay-video/logs/relay-video.log`
+- Override directory: `RELAY_VIDEO_LOG_DIR=/path/to/dir`
+- Verbosity: `RUST_LOG=relay_video_desktop=debug,relay_video_render=debug cargo run -p relay-video-desktop`
+
+Logged events include startup hardware probe, project open/save, patch bake timings (`elapsed_ms`), ffprobe/ffmpeg subprocess duration, and playback gate state.
 
 ## What this is
 

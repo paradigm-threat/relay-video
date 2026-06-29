@@ -120,7 +120,7 @@ flowchart LR
 | Preview | **Stale gate** — no full play until patches rendered (MVP) |
 | Real-time transition render | **No** — baked patches only |
 | Auto-render on edit | Post-MVP after UI test |
-| Git pre-commit verify | Later — not v1 |
+| Git pre-commit verify | `scripts/verify-project.sh` + `relay-video-verify` binary |
 
 Open: **egui** vs iced (default egui).
 
