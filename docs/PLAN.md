@@ -23,31 +23,25 @@
 
 ## 2. Phases
 
-### Phase 0 — Repo bootstrap ✅
-- [x] GitLab repo, plan docs
-- [x] `relay-video-core`, `relay-video-playback` stubs
-- [ ] `ffmpeg-next` linked probe + `open()`
+### Phase 0 — Foundation ✅
+- [x] GitLab repo, all plan docs including [PREVIEW_AND_RENDER.md](./PREVIEW_AND_RENDER.md)
+- [x] `relay-video-core` — project, compile, stamps, subs
+- [x] `relay-video-render` — save transaction, render queue, Kdenlive export stub
+- [x] `relay-video-playback` — stale gate, VirtualDemuxEngine
+- [x] `relay-video-desktop` — egui MVP (segment list, transitions, save, quit guard)
+- [ ] `ffmpeg-next` real encode (`cargo build --features libav`)
 
-### Phase 1 — Standalone desktop (Ubuntu)
-- [ ] `relay-video-desktop` — egui + winit + wgpu/cpal
-- [ ] libav decode → texture + audio
-- [ ] Plain file playback
-- [ ] FanEdit panel + `project.json`
-- [ ] Source-only virtual timeline (hard seeks)
-- [ ] Source SRT remap overlay
+### Phase 1 — Decode + playback
+- [ ] libav demux/decode → wgpu texture + cpal audio
+- [ ] Plain MKV playback in video surface
+- [ ] Source-only virtual timeline seeks
+- [ ] Subtitle overlay from source SRT remap
 
-**Exit:** Spirited Away–style cut list; output duration matches FanEdits reference ±1 frame.
-
-### Phase 2 — Patches + render + save transaction
-- [ ] `relay-video-render` — libav encode, filter graphs, cancel + `edit_generation`
-- [ ] **Stale gate:** no full playback until patches baked ([PREVIEW_AND_RENDER.md](./PREVIEW_AND_RENDER.md))
-- [ ] Blocking save transaction + quit confirmation
-- [ ] Optional Kdenlive/Melt export generation on save
-- [ ] A/B vs FanEdits reference MKV
-
-### Phase 2b — UX polish (after MVP UI test)
-- [ ] Background auto-render on edit (non-blocking, play still gated until done)
+### Phase 2 — Real patches + polish
+- [ ] libav filter graphs for crossfade / dip patches
+- [ ] Background auto-render on edit (non-blocking UI)
 - [ ] “Preview this join” loop
+- [ ] A/B vs FanEdits reference MKV
 
 ### Phase 3 — Cross-platform desktop
 - [ ] Windows, macOS builds
