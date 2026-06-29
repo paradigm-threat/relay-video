@@ -1,4 +1,4 @@
-use relay_video_core::timeline::EditTimeline;
+use relay_video_core::project::Project;
 use std::path::PathBuf;
 
 /// Open a single media file (plain playback).
@@ -6,7 +6,6 @@ pub struct MediaOpenRequest {
     pub path: PathBuf,
 }
 
-/// Duration and stream info after open.
 #[derive(Debug, Clone)]
 pub struct PlaybackMetadata {
     pub duration_sec: f64,
@@ -14,13 +13,12 @@ pub struct PlaybackMetadata {
     pub height: u32,
 }
 
-/// Cross-platform playback interface — implemented by `VirtualDemuxEngine` and optional fallbacks.
 pub trait PlaybackEngine {
     fn open(&mut self, source: &MediaOpenRequest) -> Result<PlaybackMetadata, PlaybackError>;
     fn open_fanedit(
         &mut self,
-        manifest_dir: &PathBuf,
-        timeline: &EditTimeline,
+        project: &Project,
+        project_dir: &PathBuf,
     ) -> Result<PlaybackMetadata, PlaybackError>;
     fn play(&mut self);
     fn pause(&mut self);
@@ -32,6 +30,8 @@ pub trait PlaybackEngine {
 
 #[derive(Debug, thiserror::Error)]
 pub enum PlaybackError {
+    #[error("transitions must be rendered before playback")]
+    StalePatches,
     #[error("not implemented: {0}")]
     NotImplemented(&'static str),
     #[error("media error: {0}")]

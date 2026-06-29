@@ -1,10 +1,11 @@
-//! Native virtual playback driver (Direction B).
-//!
-//! Presents a single output timeline from source file + optional patch files.
-//! See `docs/ARCHITECTURE.md` and `docs/CONSOLIDATION.md`.
+//! Native virtual playback driver and preview gate.
 
 pub mod engine;
+pub mod gate;
+pub mod probe;
 pub mod virtual_demux;
 
-pub use engine::{MediaOpenRequest, PlaybackEngine, PlaybackMetadata};
+pub use engine::{MediaOpenRequest, PlaybackEngine, PlaybackError, PlaybackMetadata};
+pub use gate::{PlaybackGate, PlaybackGateState};
+pub use probe::{MediaProbe, ProbeError};
 pub use virtual_demux::VirtualDemuxEngine;

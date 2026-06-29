@@ -3,7 +3,14 @@
 Standalone **Rust** video player and FanEdit editor — virtual timeline playback over source rips + pre-rendered transition patches. No Relay framework dependency.
 
 **GitLab:** `git@gitlab.com:clevertree/relay-video.git`  
-**Status:** Phase 0 — native `relay-video-playback` (ffmpeg Rust bindings), standalone desktop app.
+**Status:** MVP — `relay-video-desktop` app, save transaction, stale gate, patch stubs (`--features libav` for real encode).
+
+## Run
+
+```bash
+cargo build -p relay-video-desktop --release
+./target/release/relay-video-desktop
+```
 
 ## What this is
 
@@ -33,7 +40,7 @@ Standalone **Rust** video player and FanEdit editor — virtual timeline playbac
 | [docs/DESKTOP_PROTOTYPE.md](docs/DESKTOP_PROTOTYPE.md) | Ubuntu-first standalone app |
 | [docs/FANEDIT_PLUGIN.md](docs/FANEDIT_PLUGIN.md) | Edit model and transitions |
 | [docs/FORMATS.md](docs/FORMATS.md) | Containers and codecs |
-| [docs/CONSUMERS.md](docs/CONSUMERS.md) | How other repos integrate (one-way) |
+| [docs/PREVIEW_AND_RENDER.md](docs/PREVIEW_AND_RENDER.md) | Save transaction, stale gate, cancel |
 
 ## Build
 
@@ -47,9 +54,15 @@ sudo apt install clang pkg-config libavcodec-dev libavformat-dev libavutil-dev \
 ```bash
 git clone git@gitlab.com:clevertree/relay-video.git
 cd relay-video
-cargo build --release
+cargo build -p relay-video-desktop --release
 cargo test
-# relay-video-desktop binary — Phase 1
+./target/release/relay-video-desktop
+```
+
+With libav (after installing dev packages):
+
+```bash
+cargo build -p relay-video-render --features libav
 ```
 
 ## Crate layout
@@ -58,8 +71,8 @@ cargo test
 crates/
   relay-video-core/       # timeline, manifest, subs remap, probe types
   relay-video-playback/   # VirtualDemuxEngine (ffmpeg-next demux/decode)
-  relay-video-render/     # patch recipes + encode (planned)
-  relay-video-desktop/    # standalone egui/winit app (planned)
+  relay-video-render/     # patch bake, save transaction, Kdenlive export stub
+  relay-video-desktop/    # standalone egui app (MVP)
   relay-video-ffi/        # Android cdylib (planned)
 ```
 

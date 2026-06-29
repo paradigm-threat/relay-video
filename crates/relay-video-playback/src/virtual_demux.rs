@@ -1,14 +1,17 @@
 use crate::engine::{
     MediaOpenRequest, PlaybackEngine, PlaybackError, PlaybackMetadata,
 };
-use relay_video_core::timeline::EditTimeline;
-use std::path::PathBuf;
+use crate::gate::{PlaybackGate, PlaybackGateState};
+use relay_video_core::compile::compile_project;
+use relay_video_core::project::Project;
+use std::path::{Path, PathBuf};
 
-/// Scheduler over source spans + patches. Phase 1: stub; wire ffmpeg/rust-av next.
 pub struct VirtualDemuxEngine {
     duration_sec: f64,
     position_sec: f64,
     playing: bool,
+    gate: PlaybackGateState,
+    source_path: Option<PathBuf>,
 }
 
 impl Default for VirtualDemuxEngine {
@@ -17,36 +20,65 @@ impl Default for VirtualDemuxEngine {
             duration_sec: 0.0,
             position_sec: 0.0,
             playing: false,
+            gate: PlaybackGateState::Idle,
+            source_path: None,
         }
     }
 }
 
+impl VirtualDemuxEngine {
+    pub fn gate_state(&self) -> &PlaybackGateState {
+        &self.gate
+    }
+
+    pub fn load_project(&mut self, project: &Project, project_dir: &Path) -> Result<(), PlaybackError> {
+        self.source_path = Some(PathBuf::from(&project.source.path));
+        let compiled = compile_project(project);
+        self.duration_sec = compiled.timeline.output_duration_sec();
+        self.position_sec = 0.0;
+        self.gate = PlaybackGate::evaluate(project, &project_dir.join("stamps/render.lock"));
+        Ok(())
+    }
+
+    pub fn set_gate(&mut self, gate: PlaybackGateState) {
+        self.gate = gate;
+    }
+}
+
 impl PlaybackEngine for VirtualDemuxEngine {
-    fn open(&mut self, _source: &MediaOpenRequest) -> Result<PlaybackMetadata, PlaybackError> {
-        Err(PlaybackError::NotImplemented("open — wire ffprobe + demux"))
+    fn open(&mut self, source: &MediaOpenRequest) -> Result<PlaybackMetadata, PlaybackError> {
+        self.source_path = Some(source.path.clone());
+        self.gate = PlaybackGateState::ReadyHardCutsOnly;
+        let probe = crate::probe::probe_media(&source.path).map_err(|e| PlaybackError::Media(e.to_string()))?;
+        self.duration_sec = probe.duration_sec;
+        self.position_sec = 0.0;
+        Ok(PlaybackMetadata {
+            duration_sec: probe.duration_sec,
+            width: probe.width,
+            height: probe.height,
+        })
     }
 
     fn open_fanedit(
         &mut self,
-        _manifest_dir: &PathBuf,
-        timeline: &EditTimeline,
+        project: &Project,
+        project_dir: &PathBuf,
     ) -> Result<PlaybackMetadata, PlaybackError> {
-        let duration = timeline
-            .events
-            .iter()
-            .map(|e| e.out_end_sec)
-            .fold(0.0_f64, f64::max);
-        self.duration_sec = duration;
-        self.position_sec = 0.0;
+        self.load_project(project, project_dir)?;
+        if !PlaybackGate::can_play_full_timeline(&self.gate) {
+            return Err(PlaybackError::StalePatches);
+        }
         Ok(PlaybackMetadata {
-            duration_sec: duration,
+            duration_sec: self.duration_sec,
             width: 0,
             height: 0,
         })
     }
 
     fn play(&mut self) {
-        self.playing = true;
+        if PlaybackGate::can_play_full_timeline(&self.gate) {
+            self.playing = true;
+        }
     }
 
     fn pause(&mut self) {
@@ -54,6 +86,9 @@ impl PlaybackEngine for VirtualDemuxEngine {
     }
 
     fn seek_output(&mut self, t_sec: f64) -> Result<(), PlaybackError> {
+        if !PlaybackGate::can_play_full_timeline(&self.gate) {
+            return Err(PlaybackError::StalePatches);
+        }
         self.position_sec = t_sec.clamp(0.0, self.duration_sec);
         Ok(())
     }

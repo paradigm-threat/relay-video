@@ -1,6 +1,6 @@
 use serde::{Deserialize, Serialize};
 
-/// Segment kinds aligned with FanEdits `docs/FANEDIT-VIRTUAL-PLAYBACK-PLAN.md`.
+/// Output timeline event kind (virtual playback).
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "snake_case")]
 pub enum SegmentKind {
@@ -12,10 +12,9 @@ pub enum SegmentKind {
 }
 
 /// Join transition between consecutive source spans (editor + compiler).
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize, Default)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "snake_case")]
 pub enum JoinTransition {
-    #[default]
     HardCut,
     SeekJoin,
     VideoFade,
@@ -23,4 +22,16 @@ pub enum JoinTransition {
     VideoDipBlack,
     AudioReplace,
     AvCrossfade,
+}
+
+impl JoinTransition {
+    pub fn needs_patch(self) -> bool {
+        !matches!(self, Self::HardCut | Self::SeekJoin)
+    }
+}
+
+impl Default for JoinTransition {
+    fn default() -> Self {
+        Self::HardCut
+    }
 }

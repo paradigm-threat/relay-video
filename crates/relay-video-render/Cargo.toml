@@ -1,0 +1,25 @@
+[package]
+name = "relay-video-render"
+description = "Patch render queue, save transaction, Kdenlive export"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+
+[features]
+default = []
+libav = ["ffmpeg-next/format", "ffmpeg-next/codec", "ffmpeg-next/software-scaling", "ffmpeg-next/software-resampling"]
+
+[dependencies]
+relay-video-core = { path = "../relay-video-core" }
+thiserror = { workspace = true }
+tracing = { workspace = true }
+serde = { workspace = true }
+serde_json = { workspace = true }
+ffmpeg-next = { workspace = true, optional = true }
+
+[dev-dependencies]
+tempfile = "3"
+
+[[test]]
+name = "save_transaction"
+path = "../../tests/save_transaction.rs"

@@ -14,9 +14,10 @@
 - `VirtualDemuxEngine` — source seeks + patch switches
 
 ### FanEdit editor (same app)
+- **Native `project.json` first** — Kdenlive/Melt are export-only ([PREVIEW_AND_RENDER.md](./PREVIEW_AND_RENDER.md))
 - Single source, segment list, cut/reorder, per-join transitions
-- Finalize → `timeline.json` + patch render queue (`relay-video-render`)
-- Import `.kdenlive` / FanEdits JSON (Phase 1b)
+- **Save = render all stale patches, then write** — no out-of-sync project on disk
+- Import `.kdenlive` one-time; export on save when enabled
 
 ---
 
@@ -37,11 +38,16 @@
 
 **Exit:** Spirited Away–style cut list; output duration matches FanEdits reference ±1 frame.
 
-### Phase 2 — Patches + render
-- [ ] `relay-video-render` — libav encode, filter graphs
-- [ ] VideoPatch / AudioPatch in scheduler
-- [ ] `recipe_hash` stale detection
-- [ ] A/B vs `render_final_mkv.py`
+### Phase 2 — Patches + render + save transaction
+- [ ] `relay-video-render` — libav encode, filter graphs, cancel + `edit_generation`
+- [ ] **Stale gate:** no full playback until patches baked ([PREVIEW_AND_RENDER.md](./PREVIEW_AND_RENDER.md))
+- [ ] Blocking save transaction + quit confirmation
+- [ ] Optional Kdenlive/Melt export generation on save
+- [ ] A/B vs FanEdits reference MKV
+
+### Phase 2b — UX polish (after MVP UI test)
+- [ ] Background auto-render on edit (non-blocking, play still gated until done)
+- [ ] “Preview this join” loop
 
 ### Phase 3 — Cross-platform desktop
 - [ ] Windows, macOS builds
@@ -111,11 +117,19 @@ flowchart LR
 
 ---
 
-## 7. Open questions
+## 7. Decisions (locked)
 
-1. **v1 import** — native `project.json` only, or `.kdenlive` on day one?
-2. **UI** — egui vs iced (default: **egui** for speed)
+| Topic | Choice |
+|-------|--------|
+| Project format | **Native `project.json` first**; Kdenlive/Melt export feature |
+| Save | **Blocking render-then-write**; confirm on quit if dirty |
+| Preview | **Stale gate** — no full play until patches rendered (MVP) |
+| Real-time transition render | **No** — baked patches only |
+| Auto-render on edit | Post-MVP after UI test |
+| Git pre-commit verify | Later — not v1 |
+
+Open: **egui** vs iced (default egui).
 
 ---
 
-*Decode: [DECODE.md](./DECODE.md) · Architecture: [ARCHITECTURE.md](./ARCHITECTURE.md)*
+*Preview/save detail: [PREVIEW_AND_RENDER.md](./PREVIEW_AND_RENDER.md)*

@@ -1,14 +1,5 @@
-use crate::segment::{JoinTransition, SegmentKind};
+use crate::segment::SegmentKind;
 use serde::{Deserialize, Serialize};
-
-#[derive(Debug, Clone, Serialize, Deserialize)]
-pub struct SourceSpan {
-    pub id: String,
-    pub source_in_sec: f64,
-    pub source_out_sec: f64,
-    pub out_start_sec: f64,
-    pub out_end_sec: f64,
-}
 
 #[derive(Debug, Clone, Serialize, Deserialize)]
 pub struct TimelineEvent {
@@ -23,7 +14,7 @@ pub struct TimelineEvent {
     #[serde(skip_serializing_if = "Option::is_none")]
     pub patch_path: Option<String>,
     #[serde(skip_serializing_if = "Option::is_none")]
-    pub join_after: Option<JoinTransition>,
+    pub join_id: Option<String>,
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize)]
@@ -33,10 +24,12 @@ pub struct EditTimeline {
 }
 
 impl EditTimeline {
-    pub fn new_v1() -> Self {
-        Self {
-            schema: "relay-video.timeline.v1".into(),
-            events: Vec::new(),
-        }
+    pub const SCHEMA: &'static str = "relay-video.timeline.v1";
+
+    pub fn output_duration_sec(&self) -> f64 {
+        self.events
+            .iter()
+            .map(|e| e.out_end_sec)
+            .fold(0.0_f64, f64::max)
     }
 }

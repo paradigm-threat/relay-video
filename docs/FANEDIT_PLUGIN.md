@@ -180,6 +180,16 @@ No burned-in subs in virtual playback.
 
 ---
 
+## 8. Save and preview
+
+**Save is a transaction:** compile → render all stale patches → optional Kdenlive/Melt export → write JSON + `render.lock`. User cannot persist a project that references missing patches.
+
+**Preview:** transitions that need patches **cannot play** until rendered (stale gate). Hard cuts preview immediately. See [PREVIEW_AND_RENDER.md](./PREVIEW_AND_RENDER.md).
+
+Post-MVP: background auto-render with cancel when user edits again.
+
+---
+
 ## 9. ffmpeg patch recipes (v1 examples)
 
 ### Audio fade join

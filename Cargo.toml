@@ -3,8 +3,9 @@ resolver = "2"
 members = [
     "crates/relay-video-core",
     "crates/relay-video-playback",
+    "crates/relay-video-render",
+    "crates/relay-video-desktop",
 ]
-# Future: relay-video-render, relay-video-desktop, relay-video-ffi
 
 [workspace.package]
 edition = "2021"
@@ -16,4 +17,9 @@ serde = { version = "1", features = ["derive"] }
 serde_json = "1"
 thiserror = "2"
 tracing = "0.1"
-ffmpeg-next = { version = "7", default-features = false }
+sha2 = "0.10"
+hex = "0.4"
+ffmpeg-next = { version = "8", default-features = false }
+
+[workspace.metadata.relay-video]
+# Enable after: sudo apt install libavcodec-dev libavformat-dev libavutil-dev libswscale-dev libswresample-dev
