@@ -3,6 +3,7 @@ import {
   createWasmPlayer,
   nativeLikelySupports,
   ensureWasm,
+  spokenMessageForError,
 } from './pkg/player.js';
 
 const logEl = document.getElementById('log');
@@ -41,21 +42,23 @@ document.getElementById('play-mkv').onclick = async () => {
   try {
     mkvPlayer = await createWasmPlayer(stage, mkvUrl, {
       autoPlay: true,
-      onError: (e) => log('mkv error: ' + e),
+      onStatus: (m) => {
+        if (m) log('status: ' + m);
+      },
+      onError: (e) => log('mkv error: ' + spokenMessageForError(e)),
       onEnded: () => log('mkv ended'),
       onTimeUpdate: (t, d) => {
         document.getElementById('meta-mkv').textContent =
           'wasm t=' + t.toFixed(2) + ' / ' + d.toFixed(2);
       },
-      onUnderrun: () => log('mkv underrun — would fall back to compat MP4 in theater'),
+      onUnderrun: (e) =>
+        log('mkv underrun: ' + spokenMessageForError(e) + ' — theater would fall back to mediaWeb'),
     });
     log('MKV engine=' + mkvPlayer.engine + ' duration=' + mkvPlayer.getDuration().toFixed(2));
     await mkvPlayer.play();
   } catch (e) {
-    log('MKV failed: ' + (e && e.message ? e.message : e));
-    if (e && e.code === 'WEBCODECS_UNSUPPORTED') {
-      log('Recommend compatibility stream (mediaWeb) here');
-    }
+    log('MKV failed: ' + spokenMessageForError(e));
+    log('code=' + (e && e.code ? e.code : 'UNKNOWN'));
   }
 };
 

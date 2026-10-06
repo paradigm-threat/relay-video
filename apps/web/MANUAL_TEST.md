@@ -17,3 +17,12 @@ npm run demo         # http://127.0.0.1:8765/
 | Fallback / underrun | Theater ladder switches to 1080p URL | Same |
 
 Agent verification (2026-10-06): Chrome DevTools — MP4 `engine=native`; Matroska `engine=wasm`, `t≈2.92/3.02`, `mkv ended`.
+
+## Automated
+
+```bash
+cd apps/web && npm test
+cargo test -p relay-video-wasm
+```
+
+Failures should surface **spoken** `userMessage` strings (no Chrome extension / “MKV plugin” wording).

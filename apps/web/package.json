@@ -9,7 +9,8 @@
     ".": "./src/player.js"
   },
   "scripts": {
-    "build:wasm": "wasm-pack build ../../crates/relay-video-wasm --target web --out-dir ../../apps/web/pkg --release && rm -f pkg/.gitignore && cp -a src/player.js pkg/player.js && sed -i \"s|from '../pkg/relay_video_wasm.js'|from './relay_video_wasm.js'|\" pkg/player.js && mkdir -p ../../../relay-web-assets/wasm/relay_video_wasm_pkg && rm -rf ../../../relay-web-assets/wasm/relay_video_wasm_pkg && cp -a pkg ../../../relay-web-assets/wasm/relay_video_wasm_pkg && rm -f ../../../relay-web-assets/wasm/relay_video_wasm_pkg/.gitignore",
-    "demo": "python3 -m http.server 8765 --bind 127.0.0.1"
+    "build:wasm": "wasm-pack build ../../crates/relay-video-wasm --target web --out-dir ../../apps/web/pkg --release && rm -f pkg/.gitignore && cp -a src/player.js src/playback-support.js pkg/ && sed -i \"s|from '../pkg/relay_video_wasm.js'|from './relay_video_wasm.js'|\" pkg/player.js && mkdir -p ../../../relay-web-assets/wasm/relay_video_wasm_pkg && rm -rf ../../../relay-web-assets/wasm/relay_video_wasm_pkg && cp -a pkg ../../../relay-web-assets/wasm/relay_video_wasm_pkg && rm -f ../../../relay-web-assets/wasm/relay_video_wasm_pkg/.gitignore",
+    "demo": "python3 -m http.server 8765 --bind 127.0.0.1",
+    "test": "node --test src/playback-support.test.mjs"
   }
 }

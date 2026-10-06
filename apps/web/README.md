@@ -15,6 +15,14 @@ npm run build:wasm
 
 Copies `pkg/` into `relay-web-assets/wasm/relay_video_wasm_pkg/` for CDN publish.
 
+## Tests
+
+```bash
+cd apps/web
+npm test                                    # spoken errors + codec helpers
+cargo test -p relay-video-wasm              # demux fixture open/seek
+```
+
 ## Local demo (Chrome / Firefox)
 
 ```bash
