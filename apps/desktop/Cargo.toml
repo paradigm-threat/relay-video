@@ -10,13 +10,14 @@ name = "relay-video-desktop"
 path = "src/main.rs"
 
 [dependencies]
-relay-video-core = { path = "../relay-video-core" }
-relay-video-playback = { path = "../relay-video-playback" }
-relay-video-render = { path = "../relay-video-render" }
-eframe = { version = "0.31", default-features = true }
+relay-video-core = { path = "../../crates/relay-video-core" }
+relay-video-playback = { path = "../../crates/relay-video-playback" }
+relay-video-render = { path = "../../crates/relay-video-render" }
+eframe = { version = "0.31", default-features = false, features = ["wgpu", "default_fonts", "x11", "wayland"] }
 egui = "0.31"
 rfd = "0.15"
 tracing = { workspace = true }
 tracing-subscriber = { version = "0.3", features = ["env-filter"] }
 tracing-appender = "0.2"
 dirs = "6"
+serde_json = { workspace = true }

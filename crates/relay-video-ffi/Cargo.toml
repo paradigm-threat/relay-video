@@ -1,0 +1,15 @@
+[package]
+name = "relay-video-ffi"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+description = "JNI / cdylib surface for relay-video demux (Android). Progressive playback stays on ExoPlayer."
+publish = false
+
+[lib]
+crate-type = ["cdylib", "rlib"]
+
+[dependencies]
+# Shared demux math will land here; Matroska open API mirrors relay-video-wasm.
+serde = { workspace = true }
+serde_json = { workspace = true }

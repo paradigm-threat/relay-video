@@ -4,7 +4,10 @@ members = [
     "crates/relay-video-core",
     "crates/relay-video-playback",
     "crates/relay-video-render",
-    "crates/relay-video-desktop",
+    "crates/relay-video-wasm",
+    "crates/relay-video-ffi",
+    "apps/desktop",
+    "apps/playback-bench",
 ]
 
 [workspace.dependencies]
