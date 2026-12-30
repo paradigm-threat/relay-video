@@ -41,6 +41,29 @@ pub struct Span {
     pub join_after: Option<JoinSpec>,
 }
 
+#[derive(Debug, Clone, Default, Serialize, Deserialize)]
+pub struct ProjectSettings {
+    /// Append session/playback events to a log file in the project directory.
+    #[serde(default = "default_true")]
+    pub log_file_enabled: bool,
+    /// Relative path under project dir (default: `relay-video.log`).
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub log_file_path: Option<String>,
+}
+
+fn default_true() -> bool {
+    true
+}
+
+impl ProjectSettings {
+    pub fn log_path(&self) -> &str {
+        self.log_file_path
+            .as_deref()
+            .filter(|s| !s.is_empty())
+            .unwrap_or("relay-video.log")
+    }
+}
+
 #[derive(Debug, Clone, Serialize, Deserialize)]
 pub struct Project {
     pub schema: String,
@@ -53,6 +76,8 @@ pub struct Project {
     pub assets: std::collections::BTreeMap<String, AssetRef>,
     #[serde(default)]
     pub export: ExportOptions,
+    #[serde(default)]
+    pub settings: ProjectSettings,
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize)]
@@ -80,6 +105,7 @@ impl Project {
             }],
             assets: Default::default(),
             export: Default::default(),
+            settings: ProjectSettings::default(),
         }
     }
 

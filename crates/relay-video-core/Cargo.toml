@@ -13,6 +13,7 @@ sha2 = { workspace = true }
 hex = { workspace = true }
 which = "7"
 tracing = { workspace = true }
+roxmltree = "0.20"
 
 [features]
 default = []
@@ -21,6 +22,10 @@ libav = []
 [[bin]]
 name = "relay-video-verify"
 path = "src/bin/relay-video-verify.rs"
+
+[[bin]]
+name = "relay-video-import"
+path = "src/bin/relay-video-import.rs"
 
 [dev-dependencies]
 tempfile = "3"

@@ -217,6 +217,60 @@ pub fn run_ffmpeg(args: &[&str]) -> Result<(), FfmpegCliError> {
     Ok(())
 }
 
+/// Extract one RGBA video frame at `time_sec` via ffmpeg CLI (no libav link).
+pub fn ffmpeg_frame_rgba(path: &Path, time_sec: f64) -> Result<(u32, u32, Vec<u8>), FfmpegCliError> {
+    if !ffmpeg_on_path() {
+        return Err(FfmpegCliError::FfmpegNotFound);
+    }
+    let probe = ffprobe_media(path)?;
+    if probe.width == 0 || probe.height == 0 {
+        return Err(FfmpegCliError::Parse("no video stream".into()));
+    }
+    let ts = format!("{time_sec:.6}");
+    let t0 = Instant::now();
+    let out = Command::new("ffmpeg")
+        .args([
+            "-hide_banner",
+            "-loglevel",
+            "error",
+            "-ss",
+            &ts,
+            "-i",
+            path.to_str()
+                .ok_or_else(|| FfmpegCliError::Parse("non-utf8 path".into()))?,
+            "-frames:v",
+            "1",
+            "-f",
+            "rawvideo",
+            "-pix_fmt",
+            "rgba",
+            "pipe:1",
+        ])
+        .output()
+        .map_err(|e| FfmpegCliError::CommandFailed(e.to_string()))?;
+    if !out.status.success() {
+        return Err(FfmpegCliError::CommandFailed(
+            String::from_utf8_lossy(&out.stderr).into_owned(),
+        ));
+    }
+    let expected = (probe.width as usize) * (probe.height as usize) * 4;
+    if out.stdout.len() != expected {
+        return Err(FfmpegCliError::Parse(format!(
+            "expected {expected} rgba bytes, got {}",
+            out.stdout.len()
+        )));
+    }
+    tracing::debug!(
+        path = %path.display(),
+        time_sec,
+        width = probe.width,
+        height = probe.height,
+        elapsed_ms = t0.elapsed().as_millis(),
+        "ffmpeg frame extract"
+    );
+    Ok((probe.width, probe.height, out.stdout))
+}
+
 pub fn patch_is_media_file(path: &Path) -> bool {
     match ffprobe_media(path) {
         Ok(p) => p.duration_sec > 0.0,

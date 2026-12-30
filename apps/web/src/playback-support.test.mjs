@@ -107,3 +107,24 @@ test('formatBytesSpoken and size gate constant', () => {
   assert.match(formatBytesSpoken(3 * 1024 * 1024), /MB/);
   assert.ok(MAX_IN_MEMORY_DEMUX_BYTES >= 64 * 1024 * 1024);
 });
+
+test('parseTotalSizeFromHeaders prefers Content-Range total', async () => {
+  const { parseTotalSizeFromHeaders, probeSourceByteLength } = await import('./playback-support.js');
+  const headers = {
+    get(name) {
+      const n = String(name).toLowerCase();
+      if (n === 'content-range') return 'bytes 0-0/1646149165';
+      if (n === 'content-length') return '1';
+      return null;
+    },
+  };
+  assert.equal(parseTotalSizeFromHeaders(headers), 1646149165);
+  const fetchImpl = async () => ({
+    ok: true,
+    status: 206,
+    headers,
+    body: { cancel() {} },
+  });
+  const n = await probeSourceByteLength('https://example/x.mkv', fetchImpl);
+  assert.equal(n, 1646149165);
+});

@@ -7,13 +7,20 @@ license.workspace = true
 
 [features]
 default = []
-libav = ["ffmpeg-next/format", "ffmpeg-next/codec"]
+libav = [
+    "dep:crossbeam-channel",
+    "ffmpeg-next/format",
+    "ffmpeg-next/codec",
+    "ffmpeg-next/software-scaling",
+    "ffmpeg-next/software-resampling",
+]
 
 [dependencies]
 relay-video-core = { path = "../relay-video-core" }
 thiserror = { workspace = true }
 tracing = { workspace = true }
 ffmpeg-next = { workspace = true, optional = true }
+crossbeam-channel = { version = "0.5", optional = true }
 
 [dev-dependencies]
 tempfile = "3"

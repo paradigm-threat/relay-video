@@ -20,8 +20,10 @@ pub trait PlaybackEngine {
         project: &Project,
         project_dir: &PathBuf,
     ) -> Result<PlaybackMetadata, PlaybackError>;
-    fn play(&mut self);
+    fn play(&mut self) -> Result<(), PlaybackError>;
     fn pause(&mut self);
+    /// Advance output playhead when playing (logical clock until decode lands).
+    fn tick(&mut self, dt_sec: f64);
     fn seek_output(&mut self, t_sec: f64) -> Result<(), PlaybackError>;
     fn output_position(&self) -> f64;
     fn output_duration(&self) -> f64;

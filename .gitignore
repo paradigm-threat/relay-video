@@ -3,5 +3,6 @@ target/
 .DS_Store
 *.fanedit.local/
 patches/staging/
+.relay-video/
 .env
 .cursor/

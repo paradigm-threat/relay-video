@@ -32,4 +32,9 @@ impl EditTimeline {
             .map(|e| e.out_end_sec)
             .fold(0.0_f64, f64::max)
     }
+
+    /// Event active at output timeline position `t_sec`.
+    pub fn event_at(&self, t_sec: f64) -> Option<&TimelineEvent> {
+        self.events.iter().find(|e| t_sec >= e.out_start_sec && t_sec < e.out_end_sec)
+    }
 }

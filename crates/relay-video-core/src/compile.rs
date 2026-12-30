@@ -38,6 +38,13 @@ pub fn needs_patch(join: &JoinSpec) -> bool {
 }
 
 pub fn compile_timeline(project: &Project) -> EditTimeline {
+    let source_tl = compile_source_only_timeline(project);
+    let recipes = compile_patch_recipes(project, &source_tl);
+    compile_timeline_with_patches(project, &recipes)
+}
+
+/// Source spans only — used internally to place patch recipes before expansion.
+fn compile_source_only_timeline(project: &Project) -> EditTimeline {
     let mut events = Vec::new();
     let mut out_t = 0.0_f64;
     for (i, span) in project.spans.iter().enumerate() {
@@ -53,6 +60,51 @@ pub fn compile_timeline(project: &Project) -> EditTimeline {
             join_id: None,
         });
         out_t += len;
+    }
+    EditTimeline {
+        schema: EditTimeline::SCHEMA.into(),
+        events,
+    }
+}
+
+/// Full output timeline including baked patch segments between source spans.
+pub fn compile_timeline_with_patches(project: &Project, recipes: &[PatchRecipe]) -> EditTimeline {
+    let mut events = Vec::new();
+    let mut out_t = 0.0_f64;
+    for (i, span) in project.spans.iter().enumerate() {
+        let len = (span.source_out - span.source_in).max(0.0);
+        events.push(TimelineEvent {
+            id: format!("e-{i}"),
+            kind: SegmentKind::Source,
+            out_start_sec: out_t,
+            out_end_sec: out_t + len,
+            source_in_sec: Some(span.source_in),
+            source_out_sec: Some(span.source_out),
+            patch_path: None,
+            join_id: None,
+        });
+        out_t += len;
+
+        if let Some(recipe) = recipes.iter().find(|r| r.span_a_id == span.id) {
+            let kind = if recipe.patch_video && recipe.patch_audio {
+                SegmentKind::AvPatch
+            } else if recipe.patch_video {
+                SegmentKind::VideoPatch
+            } else {
+                SegmentKind::AudioPatch
+            };
+            events.push(TimelineEvent {
+                id: format!("p-{}", recipe.join_id),
+                kind,
+                out_start_sec: out_t,
+                out_end_sec: out_t + recipe.fade_sec,
+                source_in_sec: None,
+                source_out_sec: None,
+                patch_path: Some(recipe.relative_path.clone()),
+                join_id: Some(recipe.join_id.clone()),
+            });
+            out_t += recipe.fade_sec;
+        }
     }
     EditTimeline {
         schema: EditTimeline::SCHEMA.into(),
@@ -100,9 +152,26 @@ pub fn compile_patch_recipes(project: &Project, timeline: &EditTimeline) -> Vec<
 }
 
 pub fn compile_project(project: &Project) -> CompiledProject {
-    let timeline = compile_timeline(project);
-    let recipes = compile_patch_recipes(project, &timeline);
+    let source_tl = compile_source_only_timeline(project);
+    let recipes = compile_patch_recipes(project, &source_tl);
+    let timeline = compile_timeline_with_patches(project, &recipes);
     CompiledProject { timeline, recipes }
+}
+
+/// Output timeline start time for each project span (includes patch segments in between).
+pub fn span_output_starts(project: &Project) -> Vec<f64> {
+    let compiled = compile_project(project);
+    (0..project.spans.len())
+        .map(|i| {
+            compiled
+                .timeline
+                .events
+                .iter()
+                .find(|e| e.id == format!("e-{i}"))
+                .map(|e| e.out_start_sec)
+                .unwrap_or(0.0)
+        })
+        .collect()
 }
 
 fn patch_flags(kind: JoinTransition) -> (bool, bool) {
@@ -232,5 +301,6 @@ mod tests {
         let c = compile_project(&p);
         assert_eq!(c.recipes.len(), 1);
         assert!(c.recipes[0].patch_video);
+        assert!((c.timeline.output_duration_sec() - 20.5).abs() < 0.001);
     }
 }

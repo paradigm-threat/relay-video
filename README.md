@@ -46,6 +46,29 @@ Desktop app logs to **stderr** and a log file:
 
 Logged events include startup hardware probe, project open/save, patch bake timings (`elapsed_ms`), ffprobe/ffmpeg subprocess duration, and playback gate state.
 
+## Accessibility
+
+The desktop UI uses a **high-contrast dark theme** (WCAG-oriented body text and control chrome). **Text size** controls are in the top toolbar: **A−** / **A+** / **Reset** (85%–250%, saved to `~/.cache/relay-video/ui.json`). Shortcuts: **Ctrl+=** / **Ctrl+-** / **Ctrl+0** (Cmd on macOS).
+
+## FanEdits import
+
+Convert existing `.kdenlive` timelines to `project.json`:
+
+```bash
+./scripts/import-fanedits.sh ~/Videos/FanEdits
+# or one project:
+cargo run -p relay-video-core --bin relay-video-import -- --write \
+  --project-dir "~/Videos/FanEdits/KidFriendly/Spirited Away (2001) - Kid friendly"
+```
+
+Open in the editor (imports from `.kdenlive` if `project.json` is missing):
+
+```bash
+./target/release/relay-video-desktop "/path/to/fan-edit/project"
+```
+
+**File → Recent projects** lists recently opened dirs. **Revert** discards unsaved edits and staging renders (`.relay-video/staging/`, gitignored); patches on disk are untouched until **Save and render** commits.
+
 ## What this is
 
 | In scope (v1) | Out of scope (v1) |
@@ -103,11 +126,13 @@ cargo build -p relay-video-render --features libav
 
 ```
 crates/
-  relay-video-core/       # timeline, manifest, subs remap, probe types
-  relay-video-playback/   # VirtualDemuxEngine (ffmpeg-next demux/decode)
-  relay-video-render/     # patch bake, save transaction, Kdenlive export stub
-  relay-video-desktop/    # standalone egui app (MVP)
-  relay-video-ffi/        # Android cdylib (planned)
+  relay-video-core/       # timeline, manifest, subs remap, probe types, scheduler
+  relay-video-playback/   # VirtualDemuxEngine, decode, stale gate
+  relay-video-render/     # patch bake, save transaction
+apps/
+  desktop/                # standalone egui app (Ubuntu-first)
+  web/                      # WASM component (planned)
+  android/                  # JNI + ExoPlayer (planned)
 ```
 
 ## License

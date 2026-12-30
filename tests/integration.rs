@@ -35,6 +35,7 @@ fn e2e_save_render_real_patch_media() {
         edit_generation: 1,
         opts: SaveOptions::default(),
         should_abort: Box::new(|| false),
+        on_progress: None,
     }
     .execute()
     .expect("save transaction");
@@ -86,6 +87,7 @@ fn e2e_save_cancel_aborts_without_stamps() {
         edit_generation: 1,
         opts: SaveOptions::default(),
         should_abort: Box::new(|| true),
+        on_progress: None,
     }
     .execute()
     .expect_err("cancelled save");
@@ -125,6 +127,7 @@ fn e2e_stub_save_when_no_patch_needed() {
         edit_generation: 1,
         opts: SaveOptions::default(),
         should_abort: Box::new(|| false),
+        on_progress: None,
     }
     .execute()
     .unwrap();

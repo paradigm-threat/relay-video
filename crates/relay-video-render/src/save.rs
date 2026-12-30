@@ -1,4 +1,5 @@
 use crate::patch::bake_patch;
+use crate::staging::{commit_staging, reset_staging, staging_root};
 use relay_video_core::compile::{
     compile_project, kdenlive_export_hash, write_timeline, COMPILER_VERSION,
 };
@@ -6,8 +7,15 @@ use relay_video_core::project::Project;
 use relay_video_core::stamps::{PatchStamp, RenderStamps};
 use relay_video_core::PatchRecipe;
 use std::path::Path;
+use std::sync::Arc;
 use std::time::Instant;
 use thiserror::Error;
+
+#[derive(Debug, Clone)]
+pub enum SaveProgress {
+    PatchStart { join_id: String },
+    PatchDone { join_id: String },
+}
 
 #[derive(Debug, Clone)]
 pub struct SaveOptions {
@@ -40,6 +48,8 @@ pub enum SaveError {
     Io(#[from] std::io::Error),
     #[error("json: {0}")]
     Json(#[from] serde_json::Error),
+    #[error("staging: {0}")]
+    Staging(#[from] crate::staging::StagingError),
 }
 
 pub struct SaveTransaction<'a> {
@@ -48,6 +58,7 @@ pub struct SaveTransaction<'a> {
     pub edit_generation: u64,
     pub opts: SaveOptions,
     pub should_abort: Box<dyn Fn() -> bool + 'a>,
+    pub on_progress: Option<Arc<dyn Fn(SaveProgress) + Send + Sync>>,
 }
 
 impl<'a> SaveTransaction<'a> {
@@ -62,13 +73,12 @@ impl<'a> SaveTransaction<'a> {
 
         std::fs::create_dir_all(self.project_dir.join("patches"))?;
         std::fs::create_dir_all(self.project_dir.join("stamps"))?;
+        reset_staging(self.project_dir)?;
+        let work = staging_root(self.project_dir);
 
         let compile_t0 = Instant::now();
         let compiled = compile_project(self.project);
-        write_timeline(
-            &self.project_dir.join("timeline.json"),
-            &compiled.timeline,
-        )?;
+        write_timeline(&work.join("timeline.json"), &compiled.timeline)?;
         tracing::debug!(
             recipes = compiled.recipes.len(),
             output_duration_sec = compiled.timeline.output_duration_sec(),
@@ -76,8 +86,9 @@ impl<'a> SaveTransaction<'a> {
             "compiled project"
         );
 
-        let stamps_path = self.project_dir.join("stamps/render.lock");
-        let mut stamps = RenderStamps::load(&stamps_path).unwrap_or_else(|_| RenderStamps {
+        let stamps_path = work.join("stamps/render.lock");
+        let live_stamps_path = self.project_dir.join("stamps/render.lock");
+        let mut stamps = RenderStamps::load(&live_stamps_path).unwrap_or_else(|_| RenderStamps {
             schema: RenderStamps::SCHEMA.into(),
             compiler_version: COMPILER_VERSION.into(),
             edit_generation: 0,
@@ -114,7 +125,12 @@ impl<'a> SaveTransaction<'a> {
                 );
                 return Err(SaveError::Cancelled);
             }
-            let out = self.project_dir.join(&recipe.relative_path);
+            if let Some(ref cb) = self.on_progress {
+                cb(SaveProgress::PatchStart {
+                    join_id: recipe.join_id.clone(),
+                });
+            }
+            let out = work.join(&recipe.relative_path);
             let patch_t0 = Instant::now();
             bake_patch(self.project, recipe, &out).map_err(|e| {
                 tracing::error!(
@@ -147,6 +163,11 @@ impl<'a> SaveTransaction<'a> {
                 },
             );
             rendered += 1;
+            if let Some(ref cb) = self.on_progress {
+                cb(SaveProgress::PatchDone {
+                    join_id: recipe.join_id.clone(),
+                });
+            }
         }
 
         if self.opts.export_kdenlive || self.project.export.kdenlive {
@@ -155,7 +176,7 @@ impl<'a> SaveTransaction<'a> {
                 if (self.should_abort)() {
                     return Err(SaveError::Cancelled);
                 }
-                let path = self.project_dir.join("export.kdenlive");
+                let path = work.join("export.kdenlive");
                 crate::export::write_kdenlive_stub(&path, self.project, &compiled.timeline)?;
                 stamps.kdenlive_hash = Some(kh);
             }
@@ -165,8 +186,10 @@ impl<'a> SaveTransaction<'a> {
         stamps.compiler_version = COMPILER_VERSION.into();
         stamps.save(&stamps_path)?;
 
-        let project_path = self.project_dir.join("project.json");
+        let project_path = work.join("project.json");
         std::fs::write(project_path, self.project.to_json_pretty()?)?;
+
+        commit_staging(self.project_dir)?;
 
         tracing::info!(
             patches_rendered = rendered,

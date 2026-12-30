@@ -82,6 +82,7 @@ fn save_cancel_mid_transaction() {
         edit_generation: 1,
         opts: SaveOptions::default(),
         should_abort: Box::new(move || f.load(Ordering::SeqCst)),
+        on_progress: None,
     }
     .execute();
     // Without ffmpeg may still write stub patches - cancel only if should_abort true during loop
